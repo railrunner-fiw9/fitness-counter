@@ -1,0 +1,1006 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>מונה כושר — ספירת חזרות אמיתית מהמצלמה</title>
+<style>
+:root{
+  --bg:#0a0f1e; --panel:#131a2d; --panel2:#1b2440; --line:#28324f;
+  --txt:#eef2ff; --dim:#93a0c2; --blue:#3b82f6; --green:#22c55e;
+  --red:#ef4444; --amber:#f59e0b;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
+  font-family:system-ui,-apple-system,"Segoe UI",Rubik,Arial,sans-serif;
+  overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+body{display:flex;justify-content:center}
+#app{width:100%;max-width:620px;height:100dvh;display:flex;flex-direction:column;
+  gap:8px;padding:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+
+header{display:flex;gap:8px;align-items:center}
+.tabs{display:flex;gap:6px;flex:1}
+.tab{flex:1;padding:11px 6px;border-radius:13px;border:1px solid var(--line);
+  background:var(--panel);color:#a9b6d8;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer}
+.tab.active{background:var(--blue);border-color:var(--blue);color:#fff}
+
+#stage{position:relative;flex:1 1 auto;min-height:0;background:#05070f;border-radius:18px;
+  overflow:hidden;border:1px solid var(--line)}
+#cam,#ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  transform:scaleX(-1)}
+#cam{background:#05070f}
+#ov{pointer-events:none}
+
+#topHud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;
+  align-items:flex-start;padding:10px;gap:8px;pointer-events:none}
+.chip{background:#0a1126cc;backdrop-filter:blur(6px);border:1px solid var(--line);
+  border-radius:999px;padding:6px 11px;font-size:12.5px;color:#cfd8f2;white-space:nowrap}
+.chip.ok{color:#bbf7d0;border-color:#1f6b3a}
+.chip.warn{color:#fde68a;border-color:#7a5a12}
+.chip.bad{color:#fecaca;border-color:#7a1f1f}
+
+#counter{position:absolute;left:0;right:0;bottom:8px;text-align:center;pointer-events:none}
+#reps{font-size:clamp(56px,20vw,104px);font-weight:900;line-height:.95;letter-spacing:-2px;
+  text-shadow:0 4px 22px #000b,0 0 2px #000}
+#repsLabel{font-size:13px;color:#c9d4ef;opacity:.85;margin-top:2px}
+
+#timerTag{position:absolute;top:10px;left:50%;transform:translateX(-50%);
+  background:#0a1126cc;border:1px solid var(--line);border-radius:999px;
+  padding:6px 12px;font-size:13px;color:#cfd8f2;pointer-events:none;
+  font-variant-numeric:tabular-nums}
+
+#raceBox{position:absolute;left:10px;right:10px;bottom:96px;display:flex;flex-direction:column;
+  gap:5px;pointer-events:none}
+.raceRow{display:flex;align-items:center;gap:8px;font-size:12px;color:#cfd8f2}
+.raceRow span{width:34px;text-align:left;opacity:.8}
+.raceRow b{width:22px;text-align:left;font-variant-numeric:tabular-nums}
+.bar{flex:1;height:9px;border-radius:999px;background:#0d1530cc;border:1px solid var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0%;border-radius:999px;transition:width .18s linear}
+#barYou{background:linear-gradient(90deg,#22c55e,#4ade80)}
+#barGhost{background:linear-gradient(90deg,#64748b,#94a3b8)}
+
+/* overlay screens */
+#overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:12px;padding:20px;text-align:center;
+  background:linear-gradient(180deg,#070b16f2,#070b16fa);backdrop-filter:blur(3px)}
+#overlay.hidden{display:none}
+#ovIcon{font-size:34px;line-height:1}
+#ovTitle{font-size:20px;font-weight:800}
+#ovText{font-size:14.5px;line-height:1.6;color:#c3cde8;max-width:420px}
+#ovText ul{text-align:right;margin:6px 0;padding-inline-start:18px}
+#ovText li{margin:3px 0}
+#ovBar{width:min(320px,80%);height:8px;border-radius:999px;background:#1b2440;overflow:hidden}
+#ovBar i{display:block;height:100%;width:0%;background:var(--blue);transition:width .12s linear}
+#ovBtn{padding:14px 22px;border-radius:14px;border:0;background:var(--green);color:#052012;
+  font-size:17px;font-weight:800;font-family:inherit;cursor:pointer}
+#ovBtn.blue{background:var(--blue);color:#fff}
+#ovBtn.red{background:var(--red);color:#fff}
+#ovBtn.hidden{display:none}
+#ovSmall{font-size:12px;color:#8895b8}
+
+footer{display:flex;flex-direction:column;gap:8px}
+#pbLine{display:flex;justify-content:space-between;align-items:center;gap:8px;
+  font-size:13px;color:var(--dim);padding:0 2px}
+#pbLine b{color:#e8eeff}
+#mainBtn{width:100%;padding:17px;border-radius:16px;border:0;font-family:inherit;
+  font-size:19px;font-weight:800;background:var(--green);color:#052012;cursor:pointer}
+#mainBtn.stop{background:var(--red);color:#fff}
+#mainBtn:disabled{background:#2a3450;color:#7d89ab;cursor:default}
+.row{display:flex;gap:8px}
+.ghostBtn{flex:1;padding:11px 8px;border-radius:13px;border:1px solid var(--line);
+  background:var(--panel);color:#b9c5e4;font-size:13.5px;font-weight:700;font-family:inherit;cursor:pointer}
+.ghostBtn.on{background:#12305c;border-color:var(--blue);color:#dbeafe}
+#note{font-size:11.5px;color:#7d89ab;line-height:1.5;margin:0;text-align:center}
+
+/* selftest */
+#selftest{position:fixed;inset:0;background:#05070f;color:#dbe3f7;overflow:auto;
+  padding:16px;font-size:13px;line-height:1.6;display:none;z-index:50}
+#selftest.on{display:block}
+#selftest h1{font-size:16px;margin:0 0 10px}
+#selftest .res{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;white-space:pre-wrap;
+  background:#0d1428;border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:10px}
+.pass{color:#4ade80}.fail{color:#f87171}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="tabs">
+      <button class="tab active" data-ex="pushup">שכיבות סמיכה</button>
+      <button class="tab" data-ex="squat">סקוואטים</button>
+    </div>
+  </header>
+
+  <div id="stage">
+    <video id="cam" playsinline muted autoplay></video>
+    <canvas id="ov"></canvas>
+
+    <div id="topHud">
+      <div class="chip" id="chip">מפעיל מצלמה…</div>
+      <div class="chip" id="angleTag">—</div>
+    </div>
+    <div id="timerTag" style="display:none">0:00</div>
+
+    <div id="raceBox" style="display:none">
+      <div class="raceRow"><span>אתה</span><div class="bar"><i id="barYou"></i></div><b id="youReps">0</b></div>
+      <div class="raceRow"><span>השיא</span><div class="bar ghost"><i id="barGhost"></i></div><b id="ghostReps">0</b></div>
+    </div>
+
+    <div id="counter">
+      <div id="reps">0</div>
+      <div id="repsLabel">חזרות</div>
+    </div>
+
+    <div id="overlay">
+      <div id="ovIcon">🏋️</div>
+      <div id="ovTitle">טוען את מודל הזיהוי…</div>
+      <div id="ovText">רגע, מוריד את המודל ומפעיל את המצלמה.</div>
+      <div id="ovBar" style="display:none"><i></i></div>
+      <button id="ovBtn" class="hidden">המשך</button>
+      <div id="ovSmall"></div>
+    </div>
+  </div>
+
+  <footer>
+    <div id="pbLine"><span id="pbText">שיא אישי: —</span><span id="modeText">אימון חופשי</span></div>
+    <button id="mainBtn">התחל</button>
+    <div class="row">
+      <button class="ghostBtn" id="modeBtn">תחרות מול השיא</button>
+      <button class="ghostBtn" id="calibBtn">כיול מחדש</button>
+      <button class="ghostBtn" id="resetBtn">איפוס שיא</button>
+    </div>
+    <p id="note">הספירה מגיעה מזיהוי תנועת הגוף במצלמה. הווידאו לא נשלח לשום מקום — הכל רץ על המכשיר.</p>
+  </footer>
+</div>
+
+<div id="selftest"></div>
+
+<script type="module">
+import { FilesetResolver, PoseLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+const WASM_URL  = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
+
+/* ------------------------------------------------------------------ */
+/* exercise definitions                                                */
+/* ------------------------------------------------------------------ */
+const EX = {
+  pushup: {
+    label: 'שכיבות סמיכה',
+    joint: 'מרפק',
+    chains: [[11,13,15],[12,14,16]],      // shoulder-elbow-wrist
+    minRange: 20,
+    minTravel: 0.10,                      // shoulder travel, in torso lengths
+    skeleton: [[11,13],[13,15],[12,14],[14,16],[11,12],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]],
+    calTop:  'עלה למעלה עם ידיים ישרות, והחזק',
+    calBottom:'רד למטה עד שהחזה כמעט נוגע ברצפה, והחזק',
+    tip: 'שים את הטלפון על הרצפה או על משהו נמוך, מהצד, כך שכל הגוף ייכנס לפריים.'
+  },
+  squat: {
+    label: 'סקוואטים',
+    joint: 'ברך',
+    chains: [[23,25,27],[24,26,28]],      // hip-knee-ankle
+    minRange: 25,
+    minTravel: 0.12,                      // hip travel, in leg lengths
+    skeleton: [[23,25],[25,27],[24,26],[26,28],[11,23],[12,24],[11,12],[23,24]],
+    calTop:  'עמוד ישר לגמרי, והחזק',
+    calBottom:'רד לסקוואט עמוק, והחזק',
+    tip: 'שים את הטלפון מהצד בגובה החזה, כמה צעדים ממך, כך שכל הגוף ייכנס לפריים.'
+  }
+};
+
+/* ------------------------------------------------------------------ */
+/* geometry helpers                                                    */
+/* ------------------------------------------------------------------ */
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+
+function angleAt(a,b,c,W,H){
+  const ax=a.x*W, ay=a.y*H, bx=b.x*W, by=b.y*H, cx=c.x*W, cy=c.y*H;
+  const v1x=ax-bx, v1y=ay-by, v2x=cx-bx, v2y=cy-by;
+  const m1=Math.hypot(v1x,v1y), m2=Math.hypot(v2x,v2y);
+  if(m1<1e-3||m2<1e-3) return null;
+  const cos=clamp((v1x*v2x+v1y*v2y)/(m1*m2),-1,1);
+  return Math.acos(cos)*180/Math.PI;
+}
+const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2,v:Math.min(a.visibility??1,b.visibility??1)});
+function distPx(a,b,W,H){ return Math.hypot((a.x-b.x)*W,(a.y-b.y)*H); }
+function median(arr){
+  if(!arr.length) return null;
+  const s=[...arr].sort((x,y)=>x-y), m=s.length>>1;
+  return s.length%2 ? s[m] : (s[m-1]+s[m])/2;
+}
+
+/* Turn a pose result into the one number this exercise cares about.   */
+function measure(lm, W, H, exKey){
+  const cfg = EX[exKey];
+  let best = null;
+  for(const [i,j,k] of cfg.chains){
+    const A=lm[i], B=lm[j], C=lm[k];
+    if(!A||!B||!C) continue;
+    const vis = Math.min(A.visibility??1, B.visibility??1, C.visibility??1);
+    const ang = angleAt(A,B,C,W,H);
+    if(ang==null) continue;
+    if(!best || vis>best.vis) best={vis, angle:ang};
+  }
+  if(!best) return null;
+
+  const sh  = mid(lm[11],lm[12]);
+  const hip = mid(lm[23],lm[24]);
+  const ank = mid(lm[27],lm[28]);
+
+  let travelPx, refPx;
+  if(exKey==='pushup'){ travelPx = sh.y*H;  refPx = distPx(sh,hip,W,H); }
+  else                { travelPx = hip.y*H; refPx = distPx(hip,ank,W,H); }
+  if(!(refPx>4)) return null;
+
+  // torso orientation: 0 deg = body lying horizontal, 90 deg = standing upright
+  const tdx = Math.abs(sh.x-hip.x)*W, tdy = Math.abs(sh.y-hip.y)*H;
+  const tlen = Math.hypot(tdx,tdy);
+  const torsoDeg = tlen > 1 ? Math.atan2(tdy,tdx)*180/Math.PI : null;
+  const torsoRel = tlen/Math.max(1,W);
+
+  let gateOk = true;
+  if(torsoDeg!=null && torsoRel > 0.12){
+    gateOk = exKey==='pushup' ? torsoDeg < 42 : torsoDeg > 52;
+  }
+
+  return {
+    angle: best.angle,
+    vis: best.vis,
+    pos: travelPx/refPx,          // body point height, in body-length units
+    refPx,
+    torsoDeg,
+    gateOk,
+    lm
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* rep counter                                                         */
+/* ------------------------------------------------------------------ */
+class RepCounter {
+  constructor(exKey){
+    this.ex = exKey;
+    this.cfg = EX[exKey];
+    this.reps = 0;
+    this.hi = null;         // calibrated top angle
+    this.lo = null;         // calibrated bottom angle
+    this.reset();
+  }
+  reset(){
+    this.state = 'up';
+    this.sm = null;
+    this.upFrames = 0;
+    this.downFrames = 0;
+    this.downStart = 0;
+    this.minAngle = 999;
+    this.depthMax = 0;
+    this.upPos = null;
+    this.lastRep = -1e9;
+    this.lastEvent = null;
+    this.missFrames = 0;
+    this.lastT = null;
+    this.downSince = null;
+    this.upSince = null;
+  }
+  calibrate(topAngle, bottomAngle){
+    const hi = Math.max(topAngle,bottomAngle), lo = Math.min(topAngle,bottomAngle);
+    this.hi = hi; this.lo = lo; this.range = hi-lo;
+    this.downTh = lo + 0.32*this.range;
+    this.upTh   = lo + 0.62*this.range;
+    this.reset();
+  }
+  /* returns null, 'rep', or a reason string */
+  push(sample, tMs){
+    if(!sample || sample.vis < 0.5){
+      this.missFrames++;
+      return null;
+    }
+    this.missFrames = 0;
+    if(this.hi==null) return null;
+
+    const dt = this.lastT==null ? 33 : clamp(tMs-this.lastT, 1, 500);
+    this.lastT = tMs;
+    const alpha = clamp(1-Math.exp(-dt/130), 0.3, 0.92);
+    this.sm = this.sm==null ? sample.angle : this.sm*(1-alpha) + sample.angle*alpha;
+    const a = this.sm;
+    const pos = sample.pos;
+
+    if(this.state==='up'){
+      if(sample.gateOk===false){
+        this.downFrames = 0; this.downSince = null;
+        this.lastEvent = 'wrong-pose';
+        return 'wrong-pose';
+      }
+      this.upPos = this.upPos==null ? pos : this.upPos*0.8 + pos*0.2;
+      if(a < this.downTh){
+        if(this.downSince==null) this.downSince = tMs;
+        if(tMs - this.downSince >= (dt>100?0:45)){
+          this.state='down';
+          this.downStart=this.downSince;
+          this.minAngle=a;
+          this.depthMax=0;
+          this.downSince=null;
+        }
+      } else {
+        this.downSince = null;
+      }
+    } else {
+      if(tMs - this.downStart > 6000){ this.state='up'; this.upSince=null; this.downSince=null; return null; }
+      this.minAngle = Math.min(this.minAngle, a);
+      const d = Math.abs(pos - this.upPos);
+      if(d > this.depthMax) this.depthMax = d;
+
+      if(a > this.upTh){
+        if(this.upSince==null) this.upSince = tMs;
+        if(tMs - this.upSince >= (dt>100?0:45)){
+          const dur = tMs - this.downStart;
+          let event = null;
+          if(dur < 260)                                event='too-fast';
+          else if(this.depthMax < this.cfg.minTravel)  event='too-small';
+          else if(this.minAngle > this.downTh + 0.06*this.range) event='too-shallow';
+          else if(tMs - this.lastRep < 350)            event='too-fast';
+          else { this.reps++; this.lastRep=tMs; event='rep'; }
+          this.state='up';
+          this.upSince=null;
+          this.lastEvent=event;
+          return event;
+        }
+      } else {
+        this.upSince = null;
+      }
+    }
+    return null;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* storage                                                             */
+/* ------------------------------------------------------------------ */
+const pbKey = ex => `fitcounter_pb_${ex}_v1`;
+function getPB(ex){
+  try{
+    const raw = localStorage.getItem(pbKey(ex));
+    if(!raw) return null;
+    const v = JSON.parse(raw);
+    if(!v || !(v.reps>0)) return null;
+    return v;
+  }catch(e){ return null; }
+}
+function setPB(ex, rec){
+  try{ localStorage.setItem(pbKey(ex), JSON.stringify(rec)); }catch(e){}
+}
+
+/* ------------------------------------------------------------------ */
+/* app state + DOM                                                     */
+/* ------------------------------------------------------------------ */
+const $ = s=>document.querySelector(s);
+const el = {
+  cam: $('#cam'), ov: $('#ov'),
+  chip: $('#chip'), angleTag: $('#angleTag'), timerTag: $('#timerTag'),
+  reps: $('#reps'), raceBox: $('#raceBox'),
+  barYou: $('#barYou'), barGhost: $('#barGhost'), youReps: $('#youReps'), ghostReps: $('#ghostReps'),
+  overlay: $('#overlay'), ovIcon: $('#ovIcon'), ovTitle: $('#ovTitle'), ovText: $('#ovText'),
+  ovBar: $('#ovBar'), ovBtn: $('#ovBtn'), ovSmall: $('#ovSmall'),
+  pbText: $('#pbText'), modeText: $('#modeText'),
+  mainBtn: $('#mainBtn'), modeBtn: $('#modeBtn'), calibBtn: $('#calibBtn'), resetBtn: $('#resetBtn'),
+  tabs: [...document.querySelectorAll('.tab')]
+};
+
+const S = {
+  ex: 'pushup',
+  mode: 'free',            // 'free' | 'race'
+  phase: 'boot',           // boot | intro | calibrating | ready | running | summary | error
+  landmarker: null,
+  counter: null,
+  stream: null,
+  lastVideoTime: -1,
+  latest: null,
+  setStart: 0,
+  setReps: 0,
+  timerId: null,
+  collectBuf: null,
+  collectUntil: 0,
+  rafId: 0,
+  wakeLock: null,
+  raceOver: false,
+  ghostReps: 0
+};
+
+/* ------------------------------------------------------------------ */
+/* overlay screens                                                     */
+/* ------------------------------------------------------------------ */
+function screen(name, opt={}){
+  S.phase = name;
+  el.overlay.classList.remove('hidden');
+  el.ovBar.style.display = 'none';
+  el.ovBtn.classList.add('hidden');
+  el.ovBtn.className = '';
+  el.ovSmall.textContent = opt.small || '';
+  el.ovIcon.textContent = opt.icon || '🏋️';
+  el.ovTitle.textContent = opt.title || '';
+  el.ovText.innerHTML = opt.text || '';
+  if(opt.bar){ el.ovBar.style.display='block'; setBar(opt.bar); }
+  if(opt.btn){
+    el.ovBtn.textContent = opt.btn;
+    el.ovBtn.className = opt.btnClass || '';
+    el.ovBtn.classList.remove('hidden');
+    el.ovBtn.onclick = opt.onClick || null;
+  }
+  if(name!=='running'){ /* keep HUD visible behind */ }
+}
+function setBar(pct){
+  el.ovBar.firstElementChild.style.width = clamp(pct,0,100)+'%';
+}
+function hideOverlay(){ el.overlay.classList.add('hidden'); }
+
+/* ------------------------------------------------------------------ */
+/* UI refresh                                                          */
+/* ------------------------------------------------------------------ */
+function fmtTime(ms){
+  const t = Math.max(0, Math.round(ms/1000));
+  return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+}
+function refreshPB(){
+  const pb = getPB(S.ex);
+  el.pbText.innerHTML = pb
+    ? `שיא אישי: <b>${pb.reps}</b> חזרות${pb.ms?` ב־<b>${fmtTime(pb.ms)}</b>`:''}`
+    : 'שיא אישי: <b>אין עדיין</b>';
+  el.modeText.textContent = S.mode==='race' ? 'תחרות מול השיא' : 'אימון חופשי';
+  el.modeBtn.classList.toggle('on', S.mode==='race');
+  el.modeBtn.textContent = S.mode==='race' ? 'תחרות מול השיא ✓' : 'תחרות מול השיא';
+}
+function setReps(n){ if(el.reps.textContent!==String(n)) el.reps.textContent = String(n); }
+
+/* ------------------------------------------------------------------ */
+/* camera                                                              */
+/* ------------------------------------------------------------------ */
+async function startCamera(){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    throw new Error('no-api');
+  }
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio:false,
+    video:{ facingMode:'user', width:{ideal:640}, height:{ideal:480}, frameRate:{ideal:30,max:30} }
+  });
+  S.stream = stream;
+  el.cam.srcObject = stream;
+  await el.cam.play().catch(()=>{});
+  await new Promise(res=>{
+    if(el.cam.videoWidth>0) return res();
+    el.cam.onloadedmetadata = ()=>res();
+    setTimeout(res, 2500);
+  });
+  el.ov.width = el.cam.videoWidth || 640;
+  el.ov.height = el.cam.videoHeight || 480;
+}
+
+function cameraErrorText(err){
+  const n = err && (err.name||'');
+  if(n==='NotAllowedError'||n==='SecurityError')
+    return 'אין הרשאה למצלמה. בדפדפן: לוחצים על סמל המנעול ליד הכתובת ← הרשאות ← מצלמה ← אפשר, ואז מרעננים את הדף.';
+  if(n==='NotFoundError'||n==='OverconstrainedError')
+    return 'לא נמצאה מצלמה במכשיר.';
+  if(n==='NotReadableError')
+    return 'המצלמה תפוסה על ידי אפליקציה אחרת. סוגרים אפליקציות שמשתמשות במצלמה ומנסים שוב.';
+  return 'לא הצלחנו להפעיל את המצלמה ('+(n||'שגיאה')+'). נסו לרענן את הדף.';
+}
+
+/* ------------------------------------------------------------------ */
+/* detection loop                                                      */
+/* ------------------------------------------------------------------ */
+function startLoop(){
+  if(S.rafId) return;
+  const tick = ()=>{
+    S.rafId = requestAnimationFrame(tick);
+    const v = el.cam;
+    if(!S.landmarker || v.readyState < 2) return;
+    if(v.currentTime === S.lastVideoTime) return;
+    S.lastVideoTime = v.currentTime;
+    let res = null;
+    try{ res = S.landmarker.detectForVideo(v, performance.now()); }
+    catch(e){ return; }
+    onResult(res, v.videoWidth, v.videoHeight);
+  };
+  S.rafId = requestAnimationFrame(tick);
+}
+function stopLoop(){
+  if(S.rafId) cancelAnimationFrame(S.rafId);
+  S.rafId = 0;
+}
+
+let _fpsN=0, _fpsT=0;
+function onResult(res, W, H){
+  _fpsN++; const _now=performance.now();
+  if(_now-_fpsT>1000){ S.fps = Math.round(_fpsN*1000/(_now-_fpsT)); _fpsN=0; _fpsT=_now; }
+  const lm = res && res.landmarks && res.landmarks[0] ? res.landmarks[0] : null;
+  const sample = lm ? measure(lm, W, H, S.ex) : null;
+  S.latest = sample ? {...sample, t:performance.now()} : null;
+
+  draw(sample, lm, W, H);
+
+  if(sample){
+    el.angleTag.textContent = `זווית ${EX[S.ex].joint}: ${Math.round(sample.angle)}°`;
+    if(S.phase==='running' || S.phase==='calibrating' || S.phase==='ready') setChip('ok','מזהה אותך');
+  } else {
+    el.angleTag.textContent = '—';
+    if(S.phase==='running' || S.phase==='calibrating') setChip('warn','לא מזהה גוף');
+  }
+
+  if(S.collectBuf && performance.now() < S.collectUntil && sample){
+    S.collectBuf.push({angle:sample.angle, pos:sample.pos, t:performance.now()});
+  }
+
+  if(S.phase==='running' && S.counter){
+    const ev = S.counter.push(sample, performance.now());
+    if(ev==='rep'){
+      S.setReps = S.counter.reps;
+      setReps(S.setReps);
+      updateRace();
+    } else if(ev==='too-small'){
+      setChip('warn','תנועה קטנה מדי');
+    } else if(ev==='too-shallow'){
+      setChip('warn','רד עמוק יותר');
+    } else if(ev==='wrong-pose'){
+      setChip('warn', S.ex==='pushup' ? 'הגוף צריך להיות אופקי — כוון מהצד' : 'עמוד זקוף כדי להתחיל חזרה');
+    }
+  }
+}
+
+function setChip(kind, text){
+  if(el.chip.dataset.k===kind && el.chip.textContent===text) return;
+  el.chip.dataset.k=kind;
+  el.chip.textContent=text;
+  el.chip.className='chip '+kind;
+}
+
+function draw(sample, lm, W, H){
+  const c = el.ov, g = c.getContext('2d');
+  if(c.width!==W || c.height!==H){ c.width=W; c.height=H; }
+  g.clearRect(0,0,W,H);
+  if(!lm) return;
+  const color = S.counter && S.counter.state==='down' ? '#f59e0b' : '#22c55e';
+  g.lineWidth = Math.max(3, W/140);
+  g.strokeStyle = color;
+  g.fillStyle = color;
+  for(const [i,j] of EX[S.ex].skeleton){
+    const A=lm[i], B=lm[j];
+    if(!A||!B) continue;
+    if((A.visibility??1)<0.4 || (B.visibility??1)<0.4) continue;
+    g.beginPath(); g.moveTo(A.x*W,A.y*H); g.lineTo(B.x*W,B.y*H); g.stroke();
+  }
+  for(const i of EX[S.ex].skeleton.flat()){
+    const P=lm[i];
+    if(!P || (P.visibility??1)<0.4) continue;
+    g.beginPath(); g.arc(P.x*W,P.y*H,Math.max(3,W/170),0,Math.PI*2); g.fill();
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* calibration                                                         */
+/* ------------------------------------------------------------------ */
+const HOLD_MS = 2600;
+
+function sampleHold(){
+  return new Promise(resolve=>{
+    S.collectBuf = [];
+    const start = performance.now();
+    S.collectUntil = start + HOLD_MS;
+    const iv = setInterval(()=>{
+      const t = performance.now();
+      setBar((t-start)/HOLD_MS*100);
+      if(t >= S.collectUntil){
+        clearInterval(iv);
+        const buf = S.collectBuf || [];
+        S.collectBuf = null;
+        resolve(buf);
+      }
+    }, 60);
+  });
+}
+
+async function calibrate(){
+  const cfg = EX[S.ex];
+  S.counter = null;
+  setReps(0);
+  el.timerTag.style.display='none';
+
+  screen('calibrating', {
+    icon:'1️⃣', title:'כיול — שלב 1 מתוך 2',
+    text:`${cfg.calTop} ${Math.round(HOLD_MS/1000)} שניות.<br><span style="opacity:.75">${cfg.tip}</span>`,
+    bar:0
+  });
+  await waitForPerson();
+  let top = await sampleHold();
+  if(top.length < 5 || !top.some(s=>s)){
+    return screen('error',{icon:'🤷',title:'לא ראיתי אותך',text:'בשלב הראשון לא זוהה גוף. ודא שכל הגוף נמצא בפריים, עם אור טוב, ונסה שוב.',btn:'נסה שוב',btnClass:'blue',onClick:calibrate});
+  }
+  const topAngle = median(top.map(s=>s.angle));
+  const topPos = median(top.map(s=>s.pos));
+
+  screen('calibrating', {
+    icon:'2️⃣', title:'כיול — שלב 2 מתוך 2',
+    text:`${cfg.calBottom} ${Math.round(HOLD_MS/1000)} שניות.`,
+    bar:0
+  });
+  await sleep(900);
+  let bottom = await sampleHold();
+  if(bottom.length < 5){
+    return screen('error',{icon:'🤷',title:'לא ראיתי אותך',text:'בשלב השני לא זוהה גוף. נסה שוב.',btn:'נסה שוב',btnClass:'blue',onClick:calibrate});
+  }
+  const botAngle = median(bottom.map(s=>s.angle));
+  const botPos = median(bottom.map(s=>s.pos));
+
+  const range = Math.abs(topAngle-botAngle);
+  if(range < cfg.minRange){
+    return screen('error',{
+      icon:'📐', title:'התנועה לא זוהתה מספיק',
+      text:`הזיהוי מדד הפרש של ${Math.round(range)}° בין שתי התנוחות, וצריך לפחות ${cfg.minRange}°.<br><br>נסה שוב, וודא ש:<ul><li>כל הגוף בפריים לאורך כל התנועה</li><li>התנועה מלאה — למעלה עד הסוף ולמטה עד הסוף</li><li>הטלפון מהצד, לא מלפנים</li></ul>`,
+      btn:'נסה שוב', btnClass:'blue', onClick:calibrate
+    });
+  }
+
+  const travel = Math.abs(topPos-botPos);
+  S.counter = new RepCounter(S.ex);
+  S.counter.calibrate(topAngle, botAngle);
+  S.cal = {topAngle, botAngle, travel};
+
+  const weakTravel = travel < cfg.minTravel*0.6;
+  readyScreen(weakTravel);
+}
+
+function readyScreen(weakTravel){
+  const pb = getPB(S.ex);
+  const notes = [];
+  if(weakTravel) notes.push('הטווח שזוהה קטן — אם הספרה לא עולה בסט, נסה לכוון את הטלפון יותר מהצד.');
+  screen('ready', {
+    icon:'✅',
+    title:'הכיול הצליח',
+    text: pb
+      ? `השיא שלך ב${EX[S.ex].label}: <b>${pb.reps}</b> חזרות${pb.ms?` ב־${fmtTime(pb.ms)}`:''}.<br>${S.mode==='race'?'אתה מתחרה מול הקצב של השיא.':'לחץ התחל סט וקדימה.'}`
+      : `אין לך עדיין שיא ב${EX[S.ex].label} — הסט הזה יקבע את הראשון.`,
+    small: notes.join(' '),
+    btn:'התחל סט', btnClass:'', onClick:startSet
+  });
+  el.mainBtn.disabled = false;
+  el.mainBtn.textContent = 'התחל סט';
+  el.mainBtn.classList.remove('stop');
+}
+
+function waitForPerson(){
+  return new Promise(resolve=>{
+    const t0 = performance.now();
+    const iv = setInterval(()=>{
+      if(S.latest || performance.now()-t0 > 8000){ clearInterval(iv); resolve(); }
+    }, 100);
+  });
+}
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+
+/* ------------------------------------------------------------------ */
+/* set lifecycle                                                       */
+/* ------------------------------------------------------------------ */
+async function startSet(){
+  if(!S.counter){ return calibrate(); }
+  S.counter.reps = 0;
+  S.counter.reset();
+  S.counter.calibrate(S.cal.topAngle, S.cal.botAngle);
+  S.setReps = 0; setReps(0);
+  S.setStart = performance.now();
+  S.raceOver = false;
+  S.ghostReps = 0;
+
+  const pb = getPB(S.ex);
+  el.raceBox.style.display = S.mode==='race' && pb ? 'flex' : 'none';
+  el.timerTag.style.display='block';
+  el.timerTag.textContent = '0:00';
+  if(S.mode==='race' && pb){
+    el.youReps.textContent='0'; el.ghostReps.textContent='0';
+    el.barYou.style.width='0%'; el.barGhost.style.width='0%';
+  }
+
+  el.mainBtn.disabled = false;
+  el.mainBtn.textContent = 'סיים סט';
+  el.mainBtn.classList.add('stop');
+  el.calibBtn.disabled = true;
+
+  hideOverlay();
+  S.phase = 'running';
+  requestWakeLock();
+
+  clearInterval(S.timerId);
+  S.timerId = setInterval(()=>{
+    const ms = performance.now()-S.setStart;
+    el.timerTag.textContent = fmtTime(ms);
+    updateRace(ms);
+  }, 100);
+}
+
+function updateRace(ms){
+  const pb = getPB(S.ex);
+  if(S.mode!=='race' || !pb || S.phase!=='running') return;
+  const elapsed = ms ?? (performance.now()-S.setStart);
+  const ghost = Math.min(pb.reps, (elapsed/(pb.ms||1))*pb.reps);
+  S.ghostReps = ghost;
+  el.ghostReps.textContent = ghost.toFixed(ghost>=pb.reps?0:1);
+  el.youReps.textContent = String(S.counter.reps);
+  el.barYou.style.width = clamp(S.counter.reps/pb.reps*100,0,100)+'%';
+  el.barGhost.style.width = clamp(ghost/pb.reps*100,0,100)+'%';
+
+  if(!S.raceOver){
+    if(S.counter.reps > pb.reps){
+      S.raceOver = true;
+      setChip('ok', `ניצחת את השיא! ${S.counter.reps} חזרות`);
+    } else if(ghost >= pb.reps){
+      S.raceOver = true;
+      setChip('bad', 'השיא כבר מקדים — אפשר עוד לעקוף');
+    }
+  }
+}
+
+function endSet(){
+  if(S.phase!=='running') return;
+  clearInterval(S.timerId);
+  S.timerId = null;
+  S.phase = 'summary';
+  releaseWakeLock();
+  el.calibBtn.disabled = false;
+
+  const ms = performance.now()-S.setStart;
+  const reps = S.counter ? S.counter.reps : 0;
+  const pb = getPB(S.ex);
+  let isNew = false;
+
+  if(reps>0 && (!pb || reps > pb.reps)){
+    setPB(S.ex, {reps, ms, at:new Date().toISOString()});
+    isNew = true;
+  }
+  refreshPB();
+
+  el.mainBtn.textContent = 'התחל סט';
+  el.mainBtn.classList.remove('stop');
+
+  const newPB = getPB(S.ex);
+  let text = `סיימת <b>${reps}</b> חזרות ב־<b>${fmtTime(ms)}</b>.`;
+  if(isNew) text += `<br><br>🎉 <b>שיא חדש!</b> השיא הקודם היה ${pb?pb.reps:0} חזרות.`;
+  else if(newPB) text += `<br><br>השיא נשאר <b>${newPB.reps}</b> חזרות${reps?` — חסרות לך ${Math.max(0,newPB.reps-reps+1)} חזרות כדי לעקוף.`:''}`;
+
+  screen('summary', {
+    icon: isNew?'🏆':'📋',
+    title: isNew?'שיא חדש!':'סיכום הסט',
+    text,
+    small: isNew?'השיא נשמר במכשיר שלך.':'',
+    btn:'סט חדש', btnClass: isNew?'':'blue', onClick:startSet
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* wake lock                                                           */
+/* ------------------------------------------------------------------ */
+async function requestWakeLock(){
+  try{ if('wakeLock' in navigator) S.wakeLock = await navigator.wakeLock.request('screen'); }catch(e){}
+}
+function releaseWakeLock(){
+  try{ S.wakeLock && S.wakeLock.release(); }catch(e){}
+  S.wakeLock = null;
+}
+
+/* ------------------------------------------------------------------ */
+/* exercise switching + buttons                                        */
+/* ------------------------------------------------------------------ */
+function switchExercise(ex){
+  if(S.phase==='running') return;
+  S.ex = ex;
+  S.counter = null;
+  S.cal = null;
+  el.tabs.forEach(t=>t.classList.toggle('active', t.dataset.ex===ex));
+  setReps(0);
+  refreshPB();
+  introScreen();
+}
+
+function introScreen(){
+  const cfg = EX[S.ex];
+  screen('intro', {
+    icon:'📱',
+    title: cfg.label,
+    text: `<ul><li>${cfg.tip}</li><li>מקם את כל הגוף בפריים, עם אור טוב.</li><li>אחרי הכיול הספרה עולה רק מחזרה אמיתית.</li></ul>`,
+    btn:'כייל והתחל', btnClass:'blue',
+    onClick: async ()=>{
+      try{
+        if(!S.stream) await startCamera();
+      }catch(e){
+        return screen('error',{icon:'📷',title:'אין גישה למצלמה',text:cameraErrorText(e),btn:'נסה שוב',btnClass:'blue',onClick:()=>introScreen()});
+      }
+      calibrate();
+    }
+  });
+  el.mainBtn.disabled = true;
+  el.mainBtn.textContent = 'כייל קודם';
+  el.mainBtn.classList.remove('stop');
+}
+
+el.tabs.forEach(t=>t.addEventListener('click',()=>switchExercise(t.dataset.ex)));
+el.mainBtn.addEventListener('click',()=>{
+  if(S.phase==='running') return endSet();
+  if(S.counter) return startSet();
+  return introScreen();
+});
+el.modeBtn.addEventListener('click',()=>{
+  S.mode = S.mode==='race' ? 'free' : 'race';
+  refreshPB();
+  if(S.phase==='ready') readyScreen(false);
+  if(S.phase==='running'){ el.raceBox.style.display = S.mode==='race' && getPB(S.ex) ? 'flex':'none'; }
+});
+el.calibBtn.addEventListener('click',()=>{
+  if(S.phase==='running') return;
+  if(!S.stream){ return introScreen(); }
+  calibrate();
+});
+el.resetBtn.addEventListener('click',()=>{
+  if(!confirm('לאפס את השיא האישי ב'+EX[S.ex].label+'?')) return;
+  try{ localStorage.removeItem(pbKey(S.ex)); }catch(e){}
+  refreshPB();
+});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden && S.phase==='running') endSet();
+});
+
+/* ------------------------------------------------------------------ */
+/* boot                                                                */
+/* ------------------------------------------------------------------ */
+async function boot(){
+  refreshPB();
+  if(new URLSearchParams(location.search).get('selftest')==='1'){
+    document.getElementById('app').style.display='none';
+    document.getElementById('selftest').classList.add('on');
+    try{
+      S.landmarker = await createLandmarker();
+      await runSelfTest();
+    }catch(e){
+      document.getElementById('selftest').innerHTML =
+        '<h1>selftest</h1><div class="res fail">ERROR: '+(e&&e.message||e)+'</div>';
+      window.__selftest = {ok:false, error:String(e&&e.message||e)};
+    }
+    return;
+  }
+  try{
+    S.landmarker = await createLandmarker();
+  }catch(e){
+    return screen('error',{icon:'📡',title:'טעינת מודל הזיהוי נכשלה',
+      text:'צריך חיבור לאינטרנט כדי להוריד את מודל הזיהוי בפעם הראשונה. בדוק את החיבור ורענן את הדף.',
+      btn:'נסה שוב',btnClass:'blue',onClick:()=>location.reload()});
+  }
+  try{
+    await startCamera();
+  }catch(e){
+    return screen('error',{icon:'📷',title:'אין גישה למצלמה',text:cameraErrorText(e),
+      btn:'נסה שוב',btnClass:'blue',onClick:async()=>{ try{ await startCamera(); startLoop(); introScreen(); }catch(err){ screen('error',{icon:'📷',title:'אין גישה למצלמה',text:cameraErrorText(err),btn:'נסה שוב',btnClass:'blue',onClick:()=>location.reload()}); } }});
+  }
+  startLoop();
+  introScreen();
+}
+
+async function createLandmarker(){
+  const fileset = await FilesetResolver.forVisionTasks(WASM_URL);
+  const base = {
+    baseOptions:{ modelAssetPath: MODEL_URL },
+    runningMode:'VIDEO',
+    numPoses:1,
+    minPoseDetectionConfidence:0.5,
+    minPosePresenceConfidence:0.5,
+    minTrackingConfidence:0.5
+  };
+  try{
+    return await PoseLandmarker.createFromOptions(fileset, {...base, baseOptions:{...base.baseOptions, delegate:'GPU'}});
+  }catch(e){
+    return await PoseLandmarker.createFromOptions(fileset, {...base, baseOptions:{...base.baseOptions, delegate:'CPU'}});
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* self test — runs the real pipeline on real push-up / squat footage  */
+/* ------------------------------------------------------------------ */
+const SELFTEST_CLIPS = [
+  {
+    key:'pushup', ex:'pushup',
+    // Wikimedia Commons, CC BY-SA 3.0 (Everkinetic / FCM), animated GIF
+    url:'https://upload.wikimedia.org/wikipedia/commons/b/b8/Liegestuetz02_ani_fcm.gif',
+    seconds:9, expectedPerLoop:1, loopSeconds:1.2
+  },
+  {
+    key:'squat', ex:'squat',
+    url:'https://upload.wikimedia.org/wikipedia/commons/d/df/Bodyweight_Squats.gif',
+    seconds:8, expectedPerLoop:1, loopSeconds:2.72
+  }
+];
+
+function loadImage(url){
+  return new Promise((resolve,reject)=>{
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.onload = ()=>resolve(im);
+    im.onerror = ()=>reject(new Error('image load failed: '+url));
+    im.src = url;
+  });
+}
+
+async function runSelfTest(){
+  const out = [];
+  const log = (...a)=>{ out.push(a.join(' ')); };
+  const panel = document.getElementById('selftest');
+  panel.innerHTML = '<h1>בדיקה עצמית — זיהוי אמיתי מקטעי וידאו אמיתיים</h1><div class="res" id="stlog">מריץ…</div>';
+  const stlog = document.getElementById('stlog');
+  const render = ()=>{ stlog.textContent = out.join('\n'); };
+
+  const results = {ok:true, clips:[]};
+  log('MediaPipe Pose Landmarker — model loaded OK');
+
+  for(const clip of SELFTEST_CLIPS){
+    const cfg = EX[clip.ex];
+    let im;
+    try{ im = await loadImage(clip.url); }
+    catch(e){ log('❌ '+clip.key+': '+e.message); results.ok=false; results.clips.push({key:clip.key,error:e.message}); render(); continue; }
+
+    const cvs = document.createElement('canvas');
+    const scale = 480/im.width;
+    cvs.width = Math.round(im.width*scale);
+    cvs.height = Math.round(im.height*scale);
+    const ctx = cvs.getContext('2d');
+
+    // let the GIF animate: sample the clip for clip.seconds
+    const samples = [];
+    let ts = 1000;
+    const t0 = performance.now();
+    while(performance.now()-t0 < clip.seconds*1000){
+      ctx.drawImage(im,0,0,cvs.width,cvs.height);
+      ts += 40;
+      let res=null;
+      try{ res = S.landmarker.detectForVideo(cvs, ts); }catch(e){}
+      const lm = res && res.landmarks && res.landmarks[0];
+      const s = lm ? measure(lm, cvs.width, cvs.height, clip.ex) : null;
+      if(s) samples.push({...s, t:ts});
+      await sleep(45);
+    }
+
+    if(samples.length < 10){
+      log('❌ '+clip.key+': only '+samples.length+' pose frames detected');
+      results.ok=false; results.clips.push({key:clip.key,detected:samples.length});
+      render(); continue;
+    }
+
+    const angles = samples.map(s=>s.angle);
+    const hi = Math.max(...angles), lo = Math.min(...angles);
+
+    const counter = new RepCounter(clip.ex);
+    counter.calibrate(hi, lo);
+    const events = [];
+    for(const s of samples){
+      const ev = counter.push(s, s.t);
+      if(ev) events.push(ev);
+    }
+    const expected = Math.max(1, Math.round(clip.seconds/clip.loopSeconds));
+    const reps = counter.reps;
+    const pass = Math.abs(reps-expected) <= 1 && reps > 0;
+
+    log(`${pass?'✅':'❌'} ${clip.key}: ${samples.length} frames, angle ${Math.round(lo)}°–${Math.round(hi)}° (range ${Math.round(hi-lo)}°), reps counted ${reps}, expected ~${expected}`);
+    log('   events: '+events.join(', '));
+    results.clips.push({key:clip.key, frames:samples.length, lo, hi, reps, expected, events});
+    if(!pass) results.ok = false;
+    render();
+  }
+
+  log(results.ok ? 'RESULT: PASS' : 'RESULT: FAIL');
+  render();
+  window.__selftest = results;
+}
+
+window.__app = { S, EX, calibrate, startSet, endSet, getPB, setPB, measure,
+  // test hook: set the calibration directly (used by the automated end-to-end check)
+  forceCal(top,bottom){ S.counter = new RepCounter(S.ex); S.counter.calibrate(top,bottom);
+    S.cal = {topAngle:top, botAngle:bottom, travel:0.5}; readyScreen(false); } };
+boot();
+</script>
+</body>
+</html>
