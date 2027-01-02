@@ -119,6 +119,7 @@ footer{display:flex;flex-direction:column;gap:8px}
     <div id="topHud">
       <div class="chip" id="chip">מפעיל מצלמה…</div>
       <div class="chip" id="angleTag">—</div>
+      <div class="chip" id="dailyTag">היום 0/30</div>
     </div>
     <div id="timerTag" style="display:none">0:00</div>
 
@@ -373,6 +374,67 @@ function setPB(ex, rec){
 }
 
 /* ------------------------------------------------------------------ */
+/* daily goal + streak                                                 */
+/* ------------------------------------------------------------------ */
+const DAILY_KEY = 'fitcounter_daily_v1';
+const DAILY_GOAL = 30;
+
+function dayStr(d){ d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function yesterdayStr(){ const d = new Date(); d.setDate(d.getDate()-1); return dayStr(d); }
+
+function loadDaily(){
+  try{
+    const v = JSON.parse(localStorage.getItem(DAILY_KEY) || 'null');
+    if (!v || !v.day) return null;
+    if (!v.reps) v.reps = { pushup:0, squat:0 };
+    if (!v.total) v.total = { pushup:0, squat:0 };
+    if (!v.goal) v.goal = DAILY_GOAL;
+    if (typeof v.streak !== 'number') v.streak = 0;
+    return v;
+  }catch(e){ return null; }
+}
+function saveDaily(v){ try{ localStorage.setItem(DAILY_KEY, JSON.stringify(v)); }catch(e){} }
+
+function dailyState(){
+  const t = dayStr();
+  let d = loadDaily();
+  if (!d){ d = { day:t, reps:{pushup:0,squat:0}, total:{pushup:0,squat:0}, goal:DAILY_GOAL, streak:0, bestStreak:0, lastGoalDay:'' }; saveDaily(d); return d; }
+  if (d.day !== t){
+    // a missed day breaks the streak; the goal day itself is kept
+    if (d.lastGoalDay && d.lastGoalDay !== yesterdayStr() && d.lastGoalDay !== t) d.streak = 0;
+    d.day = t; d.reps = { pushup:0, squat:0 };
+    saveDaily(d);
+  }
+  return d;
+}
+
+function dailyTotal(d){ return (d.reps.pushup||0) + (d.reps.squat||0); }
+
+function renderDaily(d){
+  const tag = document.getElementById('dailyTag');
+  if (!tag) return;
+  const n = dailyTotal(d);
+  tag.textContent = 'היום ' + n + '/' + d.goal + (d.streak ? ' · רצף ' + d.streak + ' 🔥' : '');
+  tag.style.borderColor = n >= d.goal ? 'rgba(52,211,153,.7)' : '';
+}
+
+function bumpDaily(ex){
+  const d = dailyState();
+  d.reps[ex] = (d.reps[ex] || 0) + 1;
+  d.total[ex] = (d.total[ex] || 0) + 1;
+  const n = dailyTotal(d);
+  if (n >= d.goal && d.lastGoalDay !== d.day){
+    d.streak = (d.lastGoalDay === yesterdayStr() ? (d.streak || 0) + 1 : 1);
+    d.lastGoalDay = d.day;
+    if (d.streak > (d.bestStreak || 0)) d.bestStreak = d.streak;
+    try{ setChip('ok', '🎯 יעד יומי הושלם · רצף ' + d.streak); }catch(e){}
+  }
+  saveDaily(d);
+  renderDaily(d);
+  return d;
+}
+
+/* ------------------------------------------------------------------ */
 /* app state + DOM                                                     */
 /* ------------------------------------------------------------------ */
 const $ = s=>document.querySelector(s);
@@ -442,6 +504,9 @@ function fmtTime(ms){
   const t = Math.max(0, Math.round(ms/1000));
   return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
 }
+window.__fc = { bumpDaily, dailyState, renderDaily, dayStr, yesterdayStr };
+renderDaily(dailyState());
+
 function refreshPB(){
   const pb = getPB(S.ex);
   el.pbText.innerHTML = pb
@@ -537,6 +602,7 @@ function onResult(res, W, H){
     if(ev==='rep'){
       S.setReps = S.counter.reps;
       setReps(S.setReps);
+      bumpDaily(S.ex);
       updateRace();
     } else if(ev==='too-small'){
       setChip('warn','תנועה קטנה מדי');
